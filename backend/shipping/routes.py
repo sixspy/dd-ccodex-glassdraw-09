@@ -23,10 +23,11 @@ class OutCountBody(BaseModel):
 
 class StressBody(BaseModel):
     stress_mpa: float = Field(gt=0, le=200)
+    tube_no: str = Field(min_length=1, max_length=64)
 
 
 class StampBody(StressBody):
-    pass
+    tube_no: str = ""
 
 
 class DispositionBody(BaseModel):
@@ -62,13 +63,42 @@ def out_count(lot_id: int, body: OutCountBody, authorization: str | None = Heade
     return result
 
 
+@router.get("/lots/{lot_id}")
+def lot_detail(lot_id: int, authorization: str | None = Header(default=None)) -> dict:
+    _require_session(authorization)
+    detail = ship_svc.lot_detail(lot_id)
+    if not detail:
+        raise HTTPException(status_code=404, detail="批次不存在")
+    return detail
+
+
 @router.post("/lots/{lot_id}/stress")
 def stress(lot_id: int, body: StressBody, authorization: str | None = Header(default=None)) -> dict:
     _require_session(authorization)
-    result = ship_svc.record_stress_check(lot_id, body.stress_mpa)
+    result = ship_svc.record_stress_check(lot_id, body.stress_mpa, body.tube_no)
     if not result.get("ok"):
         raise HTTPException(status_code=400, detail=result.get("reason"))
     return result
+
+
+@router.post("/lots/{lot_id}/pending-release")
+def pending_release(lot_id: int, authorization: str | None = Header(default=None)) -> dict:
+    _require_session(authorization)
+    result = ship_svc.hold_in_shadow(lot_id)
+    if not result.get("ok"):
+        raise HTTPException(status_code=400, detail=result.get("reason"))
+    return result
+
+
+@router.post("/lots/{lot_id}/joint-inspection")
+def joint_inspection(lot_id: int, authorization: str | None = Header(default=None)) -> dict:
+    _require_session(authorization)
+    detail = ship_svc.lot_detail(lot_id)
+    if not detail:
+        raise HTTPException(status_code=404, detail="批次不存在")
+    if not detail["joint_inspection_ok"]:
+        raise HTTPException(status_code=400, detail="壁厚与应力兆帕须同栏，缺应力仍不算联检完成")
+    return {"ok": True, "joint_inspection_ok": True}
 
 
 @router.post("/lots/{lot_id}/stamp")

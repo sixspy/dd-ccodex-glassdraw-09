@@ -66,6 +66,7 @@ def _load_seed(conn: sqlite3.Connection) -> None:
         "wall_gauges",
         "ship_lots",
         "stress_stamps",
+        "stress_checks",
         "shadow_holds",
         "mutex_events",
     ):

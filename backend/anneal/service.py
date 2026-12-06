@@ -13,13 +13,51 @@ def _utc_now() -> str:
 def list_curves_for_run(run_id: int) -> list[dict[str, Any]]:
     conn = get_connection()
     try:
-        return fetch_all(
+        rows = fetch_all(
             conn,
             "SELECT * FROM anneal_curves WHERE run_id = ? ORDER BY segment_no",
             (run_id,),
         )
+        if not rows:
+            return rows
+        final_no = max(int(r["segment_no"]) for r in rows)
+        stress = _run_stress_status(conn, run_id)
+        for row in rows:
+            row["final_segment"] = int(row["segment_no"]) == final_no
+            row["stress_checked_tubes"] = stress["stress_checked_tubes"]
+            row["stress_required_tubes"] = stress["stress_required_tubes"]
+            row["stress_fast_checked"] = stress["stress_fast_checked"]
+            # 退火末段的降温须与这批管子的应力对上；应力未齐套则末段降温未联动。
+            row["final_cooling_linked"] = bool(
+                row["final_segment"]
+                and stress["stress_fast_checked"]
+                and int(row.get("fan_feedback_ok", 1)) == 1
+                and row.get("segment_status") != "broken"
+            )
+        return rows
     finally:
         conn.close()
+
+
+def _run_stress_status(conn, run_id: int) -> dict[str, Any]:
+    lot = fetch_one(
+        conn, "SELECT * FROM ship_lots WHERE run_id = ? ORDER BY id DESC LIMIT 1", (run_id,)
+    )
+    if not lot:
+        return {"stress_required_tubes": 0, "stress_checked_tubes": 0, "stress_fast_checked": False}
+    required = lot.get("out_tube_count")
+    if required is None:
+        required = lot.get("in_tube_count")
+    required = int(required or 0)
+    measured_row = fetch_one(
+        conn, "SELECT COUNT(DISTINCT tube_no) AS c FROM stress_checks WHERE lot_id = ?", (lot["id"],)
+    )
+    measured = int(measured_row["c"]) if measured_row else 0
+    return {
+        "stress_required_tubes": required,
+        "stress_checked_tubes": measured,
+        "stress_fast_checked": required > 0 and measured >= required,
+    }
 
 
 def list_all_curves(limit: int = 100) -> list[dict[str, Any]]:

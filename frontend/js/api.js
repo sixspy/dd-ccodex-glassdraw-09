@@ -101,19 +101,32 @@
       lots() {
         return request("/api/v1/shipping/lots");
       },
+      lotDetail(lotId) {
+        return request("/api/v1/shipping/lots/" + lotId);
+      },
       slots() {
         return request("/api/v1/shipping/slots");
       },
-      stress(lotId, stress_mpa) {
+      stress(lotId, stress_mpa, tube_no) {
         return request("/api/v1/shipping/lots/" + lotId + "/stress", {
           method: "POST",
-          body: JSON.stringify({ stress_mpa }),
+          body: JSON.stringify({ stress_mpa, tube_no }),
         });
       },
       stamp(lotId, stress_mpa) {
         return request("/api/v1/shipping/lots/" + lotId + "/stamp", {
           method: "POST",
           body: JSON.stringify({ stress_mpa }),
+        });
+      },
+      pendingRelease(lotId) {
+        return request("/api/v1/shipping/lots/" + lotId + "/pending-release", {
+          method: "POST",
+        });
+      },
+      jointInspection(lotId) {
+        return request("/api/v1/shipping/lots/" + lotId + "/joint-inspection", {
+          method: "POST",
         });
       },
       outCount(lotId, out_tube_count) {

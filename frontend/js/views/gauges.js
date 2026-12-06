@@ -50,6 +50,8 @@
             tile("待回样", summary.value.pending_samples),
             tile("空读次数", summary.value.bad_reads),
             tile("均值壁厚", summary.value.avg_wall_mm || "—"),
+            tile("联检齐全批次", summary.value.joint_complete_lots != null ? summary.value.joint_complete_lots : "—"),
+            tile("缺应力批次", summary.value.lots_missing_stress != null ? summary.value.lots_missing_stress : "—"),
           ]),
           h("div", { class: "card" }, [
             h("h3", {}, "新测录入"),
@@ -98,6 +100,7 @@
                   h("th", {}, "样管号"),
                   h("th", {}, "窑位"),
                   h("th", {}, "壁厚"),
+                  h("th", {}, "应力快测"),
                   h("th", {}, "状态"),
                   h("th", {}, "操作"),
                 ]),
@@ -110,6 +113,7 @@
                     h("td", {}, r.sample_tube_no),
                     h("td", {}, r.kiln_slot_code),
                     h("td", {}, r.measured_mm != null ? r.measured_mm : "—"),
+                    h("td", {}, (r.stress_checked_tubes || 0) + "/" + (r.stress_required_tubes || 0) + " 支"),
                     h("td", {}, r.status_label || "—"),
                     h(
                       "td",

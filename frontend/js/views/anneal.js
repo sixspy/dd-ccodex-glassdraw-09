@@ -130,6 +130,7 @@
                     h("th", {}, "保温"),
                     h("th", {}, "设定温"),
                     h("th", {}, "状态"),
+                    h("th", {}, "末段降温联动"),
                     h("th", {}, "操作"),
                   ]),
                 ]),
@@ -138,10 +139,15 @@
                   {},
                   curves.value.map(function (c) {
                     return h("tr", { key: c.id }, [
-                      h("td", {}, c.segment_no),
+                      h("td", {}, c.segment_no + (c.final_segment ? "（末段）" : "")),
                       h("td", {}, c.hold_minutes + " min"),
                       h("td", {}, c.setpoint_celsius + " ℃"),
                       h("td", {}, statusBadge(c.segment_status)),
+                      h("td", {}, c.final_segment
+                        ? c.final_cooling_linked
+                          ? "已与应力对上"
+                          : "未对上（应力未齐套）"
+                        : "—"),
                       h(
                         "td",
                         {},

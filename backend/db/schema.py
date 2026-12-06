@@ -96,6 +96,19 @@ CREATE TABLE IF NOT EXISTS stress_stamps (
     FOREIGN KEY (stamper_id) REFERENCES users(id)
 );
 
+CREATE UNIQUE INDEX IF NOT EXISTS idx_stress_stamps_lot ON stress_stamps(lot_id);
+
+-- 应力快测：逐支登记，八十支都须有兆帕，不能抽一支顶整批。
+CREATE TABLE IF NOT EXISTS stress_checks (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    lot_id INTEGER NOT NULL,
+    tube_no TEXT NOT NULL,
+    stress_mpa REAL NOT NULL,
+    checked_at TEXT NOT NULL,
+    UNIQUE(lot_id, tube_no),
+    FOREIGN KEY (lot_id) REFERENCES ship_lots(id)
+);
+
 CREATE TABLE IF NOT EXISTS maint_plates (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     plate_code TEXT NOT NULL UNIQUE,
@@ -135,6 +148,7 @@ TABLE_NAMES = [
     "kiln_slots",
     "ship_lots",
     "stress_stamps",
+    "stress_checks",
     "maint_plates",
     "mutex_events",
     "shadow_holds",

@@ -41,6 +41,9 @@
                 group("出窑", [
                   ["在窑批", d.shipping.in_kiln_lots],
                   ["已盖章", d.shipping.stamped_lots],
+                  ["当班合格", d.shipping.qualified_lots != null ? d.shipping.qualified_lots : "—"],
+                  ["有章无应力", d.shipping.missing_stress_stamped_lots != null ? d.shipping.missing_stress_stamped_lots : "—"],
+                  ["影子待检", d.shipping.shadow_pending_lots != null ? d.shipping.shadow_pending_lots : "—"],
                   ["窑位数", (d.shipping.slots || []).length],
                 ]),
               ]),

@@ -7,20 +7,28 @@
       const lots = ref([]);
       const stress = ref(70);
       const outCount = ref(48);
+      const tubeNo = ref("S-09-001");
       const selectedId = ref(1);
+      const detail = ref(null);
       const err = ref("");
       const ok = ref("");
 
       async function load() {
         const res = await GlassApi.shipping.lots();
         lots.value = res.items || [];
+        try {
+          detail.value = await GlassApi.shipping.lotDetail(selectedId.value);
+        } catch (e) {
+          detail.value = null;
+        }
       }
 
       async function doStress() {
         err.value = "";
         try {
-          await GlassApi.shipping.stress(selectedId.value, stress.value);
-          ok.value = "应力快测已登记";
+          const r = await GlassApi.shipping.stress(selectedId.value, stress.value, tubeNo.value);
+          ok.value = "应力快测已登记：" + (r.stress_checked_tubes || 0) + " 支";
+          tubeNo.value = _nextTube(r.stress_checked_tubes || 0);
           await load();
         } catch (e) {
           err.value = e.message;
@@ -38,6 +46,17 @@
         }
       }
 
+      async function doPending() {
+        err.value = "";
+        try {
+          await GlassApi.shipping.pendingRelease(selectedId.value);
+          ok.value = "缺应力批次已放入影子待检匣";
+          await load();
+        } catch (e) {
+          err.value = e.message;
+        }
+      }
+
       async function alignOut() {
         err.value = "";
         try {
@@ -49,9 +68,32 @@
         }
       }
 
+      function _nextTube(n) {
+        const s = String(n + 1);
+        return "S-09-" + ("000" + s).slice(-3);
+      }
+
       onMounted(load);
 
+      function passBadge(d) {
+        if (!d) return "—";
+        const cls =
+          d.pass_state === "released"
+            ? "ok"
+            : d.pass_state === "stamped_missing_stress"
+            ? "err"
+            : "warn";
+        return h("span", { class: "badge " + cls }, d.pass_label || d.pass_state);
+      }
+
+      function stressCell(d) {
+        if (!d) return "—";
+        const mpa = d.stress_mpa != null ? d.stress_mpa + " MPa" : "空";
+        return d.stress_checked_tubes + "/" + d.stress_required_tubes + " 支 · " + mpa;
+      }
+
       return function render() {
+        const d = detail.value;
         return h("div", {}, [
           h("h2", { class: "page-title" }, "出窑合格"),
           err.value ? h("div", { class: "alert error" }, err.value) : null,
@@ -64,6 +106,7 @@
               value: selectedId.value,
               onInput: function (e) {
                 selectedId.value = Number(e.target.value);
+                load();
               },
             }),
             h("label", {}, "应力 MPa"),
@@ -72,6 +115,13 @@
               value: stress.value,
               onInput: function (e) {
                 stress.value = Number(e.target.value);
+              },
+            }),
+            h("label", {}, "样管号（逐支）"),
+            h("input", {
+              value: tubeNo.value,
+              onInput: function (e) {
+                tubeNo.value = e.target.value;
               },
             }),
             h("label", {}, "出窑支数"),
@@ -83,11 +133,24 @@
               },
             }),
             h("div", { class: "toolbar" }, [
-              h("button", { class: "secondary", onClick: doStress }, "登记应力"),
-              h("button", { onClick: alignOut }, "对齐支数"),
+              h("button", { class: "secondary", onClick: doStress }, "登记应力（逐支）"),
+              h("button", { class: "secondary", onClick: doPending }, "入影子待检匣"),
+              h("button", { class: "secondary", onClick: alignOut }, "对齐支数"),
               h("button", { onClick: doStamp }, "盖合格章"),
             ]),
           ]),
+          d
+            ? h("div", { class: "card" }, [
+                h("h3", {}, "本批联检状态"),
+                row("壁厚", d.wall_mm != null ? d.wall_mm + " mm" : "空", d.wall_checked ? "已检" : "未检"),
+                row("应力快测", stressCell(d), d.stress_fast_checked ? "齐套" : "缺"),
+                row("联检是否齐全", d.joint_inspection_ok ? "齐全" : "缺应力仍不算联检完成", ""),
+                h("div", { style: "padding:0.35rem 0" }, [h("span", {}, "放行状态："), passBadge(d)]),
+                d.shadow_hold_active
+                  ? h("div", { class: "alert error" }, "该批在影子待检匣，未升正放行；正放行须快测齐套后原子升正。")
+                  : null,
+              ])
+            : null,
           h("div", { class: "card" }, [
             h(
               "table",
@@ -120,6 +183,13 @@
           ]),
         ]);
       };
+
+      function row(k, v, note) {
+        return h("div", { style: "display:flex;justify-content:space-between;padding:0.35rem 0" }, [
+          h("span", {}, k),
+          h("strong", {}, v + (note ? "（" + note + "）" : "")),
+        ]);
+      }
     },
   });
 
